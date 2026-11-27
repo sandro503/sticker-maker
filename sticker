@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎨 Sticker Maker con Audio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    padding: 20px;
+    color: #333;
+  }
+  .container {
+    max-width: 600px;
+    margin: 0 auto;
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  }
+  h1 { text-align: center; margin-bottom: 10px; font-size: 1.8em; }
+  .subtitle { text-align: center; color: #666; margin-bottom: 25px; font-size: .9em; }
+  .step { display: none; }
+  .step.active { display: block; }
+  .drop-zone {
+    border: 3px dashed #667eea;
+    border-radius: 15px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: .3s;
+  }
+  .drop-zone:hover { background: #f5f5ff; border-color: #764ba2; }
+  .drop-zone .icon { font-size: 3em; margin-bottom: 10px; }
+  input[type=file] { display: none; }
+  video {
+    width: 100%;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    background: #000;
+  }
+  .controls { margin: 15px 0; }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0;
+  }
+  .control-row label { min-width: 60px; font-weight: 600; font-size: .9em; }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .value { min-width: 50px; text-align: right; font-size: .85em; color: #667eea; font-weight: 600; }
+  button {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .3s;
+    margin-top: 10px;
+  }
+  button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(102,126,234,.4); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .progress {
+    height: 8px;
+    background: #eee;
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 15px 0;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+    width: 0%;
+    transition: width .3s;
+  }
+  .status { text-align: center; font-size: .85em; color: #666; margin: 10px 0; }
+  .result-box {
+    text-align: center;
+    padding: 20px;
+    background: #f0f0ff;
+    border-radius: 12px;
+    margin: 15px 0;
+  }
+  .result-box img {
+    max-width: 200px;
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px;
+  }
+  .download-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
+  .download-buttons a {
+    display: block;
+    padding: 12px;
+    text-align: center;
+    background: #10b981;
+    color: white;
+    text-decoration: none;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: .3s;
+  }
+  .download-buttons a:hover { background: #059669; }
+  .download-buttons a.audio { background: #f59e0b; }
+  .download-buttons a.audio:hover { background: #d97706; }
+  .info { font-size: .8em; color: #888; margin-top: 15px; text-align: center; line-height: 1.5; }
+  .error { color: #dc2626; background: #fee2e2; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: .85em; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎨 Sticker Maker</h1>
+  <p class="subtitle">Crea stickers animados para WhatsApp</p>
+
+  <!-- PASO 1 -->
+  <div class="step active" id="step1">
+    <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
+      <div class="icon">📹</div>
+      <p><strong>Toca para subir un video</strong></p>
+      <p style="font-size:.85em;color:#888;margin-top:5px">Máximo 10 segundos · MP4, MOV, WebM</p>
+    </div>
+    <input type="file" id="fileInput" accept="video/*">
+  </div>
+
+  <!-- PASO 2 -->
+  <div class="step" id="step2">
+    <video id="preview" controls playsinline muted></video>
+    <div class="controls">
+      <div class="control-row">
+        <label>Inicio</label>
+        <input type="range" id="startRange" min="0" max="10" step="0.1" value="0">
+        <span class="value" id="startValue">0.0s</span>
+      </div>
+      <div class="control-row">
+        <label>Fin</label>
+        <input type="range" id="endRange" min="0" max="10" step="0.1" value="5">
+        <span class="value" id="endValue">5.0s</span>
+      </div>
+    </div>
+    <button id="convertBtn">✨ Crear Sticker</button>
+    <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="status" id="status"></div>
+    <div id="errorBox"></div>
+  </div>
+
+  <!-- PASO 3 -->
+  <div class="step" id="step3">
+    <div class="result-box">
+      <img id="resultImg" alt="Sticker preview">
+    </div>
+    <div class="download-buttons">
+      <a id="downloadSticker" download="sticker.webp">⬇️ Descargar Sticker (.webp)</a>
+      <a id="downloadAudio" class="audio" download="audio.mp3">🎵 Descargar Audio (.mp3)</a>
+    </div>
+    <button id="restartBtn" style="background:#666;margin-top:20px">🔄 Crear otro</button>
+    <p class="info">
+      💡 <strong>Cómo usar en WhatsApp:</strong><br>
+      1. Envía el .webp como sticker (funciona nativo)<br>
+      2. Para el audio: usa la función "sticker con sonido" de WhatsApp tocando el ícono de ondas al enviar el sticker
+    </p>
+  </div>
+</div>
+
+<script type="module">
+import { FFmpeg } from 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js';
+import { toBlobURL, fetchFile } from 'https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js';
+
+const CORE_URL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
+
+let ffmpeg = null;
+let videoFile = null;
+let videoDuration = 10;
+
+const $ = id => document.getElementById(id);
+const step1 = $('step1'), step2 = $('step2'), step3 = $('step3');
+const fileInput = $('fileInput'), preview = $('preview');
+const startRange = $('startRange'), endRange = $('endRange');
+const startValue = $('startValue'), endValue = $('endValue');
+const convertBtn = $('convertBtn'), restartBtn = $('restartBtn');
+const progressBar = $('progressBar'), status = $('status'), errorBox = $('errorBox');
+const resultImg = $('resultImg');
+const downloadSticker = $('downloadSticker'), downloadAudio = $('downloadAudio');
+
+// ================= CARGAR FFMPEG =================
+async function loadFFmpeg() {
+  if (ffmpeg) return ffmpeg;
+  status.textContent = '⏳ Cargando motor de video (primera vez ~30s)...';
+  progressBar.style.width = '10%';
+
+  ffmpeg = new FFmpeg();
+  ffmpeg.on('progress', ({ progress }) => {
+    const pct = Math.min(10 + progress * 80, 90);
+    progressBar.style.width = pct + '%';
+  });
+
+  const coreURL = await toBlobURL(`${CORE_URL}/ffmpeg-core.js`, 'text/javascript');
+  const wasmURL = await toBlobURL(`${CORE_URL}/ffmpeg-core.wasm`, 'application/wasm');
+
+  await ffmpeg.load({ coreURL, wasmURL });
+  progressBar.style.width = '90%';
+  status.textContent = '✅ Motor listo';
+  return ffmpeg;
+}
+
+// ================= SUBIR VIDEO =================
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  videoFile = file;
+  preview.src = URL.createObjectURL(file);
+  step1.classList.remove('active');
+  step2.classList.add('active');
+});
+
+preview.addEventListener('loadedmetadata', () => {
+  videoDuration = Math.min(preview.duration, 10);
+  startRange.max = videoDuration;
+  endRange.max = videoDuration;
+  endRange.value = videoDuration;
+  startValue.textContent = '0.0s';
+  endValue.textContent = videoDuration.toFixed(1) + 's';
+});
+
+startRange.addEventListener('input', () => {
+  let v = parseFloat(startRange.value);
+  const end = parseFloat(endRange.value);
+  if (v >= end) { v = end - 0.5; startRange.value = v; }
+  startValue.textContent = v.toFixed(1) + 's';
+  preview.currentTime = v;
+});
+
+endRange.addEventListener('input', () => {
+  let v = parseFloat(endRange.value);
+  const start = parseFloat(startRange.value);
+  if (v <= start) { v = start + 0.5; endRange.value = v; }
+  endValue.textContent = v.toFixed(1) + 's';
+  preview.currentTime = v;
+});
+
+// ================= CONVERTIR =================
+convertBtn.addEventListener('click', async () => {
+  if (!videoFile) return;
+  convertBtn.disabled = true;
+  errorBox.innerHTML = '';
+  progressBar.style.width = '0%';
+
+  const start = parseFloat(startRange.value);
+  const end = parseFloat(endRange.value);
+  const duration = Math.min(end - start, 10);
+
+  if (duration <= 0) {
+    errorBox.innerHTML = '<div class="error">⚠️ El rango de tiempo es inválido</div>';
+    convertBtn.disabled = false;
+    return;
+  }
+
+  try {
+    const ff = await loadFFmpeg();
+
+    status.textContent = '📥 Cargando video...';
+    await ff.writeFile('input.mp4', await fetchFile(videoFile));
+
+    status.textContent = '🎨 Creando sticker animado...';
+    // Sticker: 512x512, máx 10s, 15fps, WebP animado
+    await ff.exec([
+      '-i', 'input.mp4',
+      '-ss', start.toString(),
+      '-t', duration.toString(),
+      '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=white,fps=15',
+      '-c:v', 'libwebp_anim',
+      '-lossless', '0',
+      '-q:v', '50',
+      '-loop', '0',
+      '-an',
+      'sticker.webp'
+    ]);
+
+    const stickerData = await ff.readFile('sticker.webp');
+    const stickerBlob = new Blob([stickerData.buffer], { type: 'image/webp' });
+
+    // Verificar tamaño (<500KB según WhatsApp)
+    if (stickerBlob.size > 500 * 1024) {
+      status.textContent = '⚠️ Comprimiendo más...';
+      await ff.exec([
+        '-i', 'input.mp4',
+        '-ss', start.toString(),
+        '-t', duration.toString(),
+        '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=white,fps=12',
+        '-c:v', 'libwebp_anim',
+        '-lossless', '0',
+        '-q:v', '30',
+        '-loop', '0',
+        '-an',
+        'sticker2.webp'
+      ]);
+      const d2 = await ff.readFile('sticker2.webp');
+      const blob2 = new Blob([d2.buffer], { type: 'image/webp' });
+      showResult(blob2, null, ff, start, duration);
+    } else {
+      status.textContent = '🎵 Extrayendo audio...';
+      await ff.exec([
+        '-i', 'input.mp4',
+        '-ss', start.toString(),
+        '-t', duration.toString(),
+        '-vn',
+        '-acodec', 'libmp3lame',
+        '-q:a', '5',
+        'audio.mp3'
+      ]);
+      const audioData = await ff.readFile('audio.mp3');
+      const audioBlob = new Blob([audioData.buffer], { type: 'audio/mpeg' });
+      showResult(stickerBlob, audioBlob);
+    }
+
+  } catch (err) {
+    console.error(err);
+    errorBox.innerHTML = `<div class="error">❌ Error: ${err.message}</div>`;
+    status.textContent = '';
+    convertBtn.disabled = false;
+  }
+});
+
+function showResult(stickerBlob, audioBlob) {
+  progressBar.style.width = '100%';
+  status.textContent = '✅ ¡Listo!';
+  const url = URL.createObjectURL(stickerBlob);
+  resultImg.src = url;
+  downloadSticker.href = url;
+  downloadSticker.download = 'sticker.webp';
+
+  if (audioBlob) {
+    const audioUrl = URL.createObjectURL(audioBlob);
+    downloadAudio.href = audioUrl;
+    downloadAudio.download = 'audio.mp3';
+    downloadAudio.style.display = 'block';
+  } else {
+    downloadAudio.style.display = 'none';
+  }
+
+  step2.classList.remove('active');
+  step3.classList.add('active');
+}
+
+restartBtn.addEventListener('click', () => {
+  step3.classList.remove('active');
+  step1.classList.add('active');
+  fileInput.value = '';
+  videoFile = null;
+  progressBar.style.width = '0%';
+  status.textContent = '';
+  convertBtn.disabled = false;
+});
+</script>
+</body>
+</html>
